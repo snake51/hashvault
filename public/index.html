@@ -1,13 +1,502 @@
 <!doctype html>
 <html lang="de">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>HashVault Demo</title>
-  </head>
-  <body>
-    <h1>HashVault Demo</h1>
-    <p>Python-CLI-Repository für SHA-256-Hashes, SQLite-Speicherung und Export.</p>
-    <p><a href="https://github.com/snake51/hashvault-2">Repository auf GitHub ansehen</a></p>
-  </body>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HashVault Dashboard</title>
+  <style>
+    :root {
+      --bg: #0e1116;
+      --panel: #161b22;
+      --panel-2: #1f2630;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #2f81f7;
+      --accent-hover: #1f6feb;
+      --danger: #f85149;
+      --ok: #3fb950;
+      --border: #30363d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 28px 18px 60px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; }
+    .muted { color: var(--muted); font-size: 0.92rem; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+    }
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+    }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin: 10px 0 4px;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    textarea { min-height: 92px; resize: vertical; }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    button, .btn-file {
+      padding: 9px 14px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    button.primary:hover { background: var(--accent-hover); }
+    button.danger { border-color: rgba(248, 81, 73, 0.5); color: #ffa198; }
+    .btn-file input { display: none; }
+    .stats {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .stats strong { color: var(--text); }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .toolbar input { max-width: 300px; margin: 0; }
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-weight: 600; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+      word-break: break-all;
+    }
+    .status {
+      margin-top: 10px;
+      font-size: 0.88rem;
+      min-height: 1.2em;
+      color: var(--ok);
+    }
+    .status.err { color: var(--danger); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>HashVault Dashboard</h1>
+        <div class="muted">Hashes erzeugen, lokal speichern sowie als JSON/CSV exportieren und importieren</div>
+      </div>
+      <div class="muted" id="storageInfo">Speicher: localStorage</div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Text hashen</h2>
+        <label for="algo">Algorithmus</label>
+        <select id="algo">
+          <option value="SHA-256" selected>SHA-256</option>
+          <option value="SHA-512">SHA-512</option>
+          <option value="SHA-1">SHA-1</option>
+        </select>
+
+        <label for="labelInput">Label (optional)</label>
+        <input id="labelInput" type="text" placeholder="z. B. release-note oder config" />
+
+        <label for="textInput">Text</label>
+        <textarea id="textInput" placeholder="Text eingeben, der gehasht werden soll..."></textarea>
+
+        <div class="row">
+          <button class="primary" id="btnHashText" type="button">Hashen &amp; speichern</button>
+          <button id="btnClearForm" type="button">Leeren</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Datei hashen &amp; Backup</h2>
+        <label for="fileInput">Datei auswählen (lokal im Browser)</label>
+        <input id="fileInput" type="file" />
+
+        <div class="row">
+          <button class="primary" id="btnHashFile" type="button">Datei hashen &amp; speichern</button>
+        </div>
+
+        <label style="margin-top: 18px;">Export &amp; Import</label>
+        <div class="row">
+          <button id="btnExportJson" type="button">Export JSON</button>
+          <button id="btnExportCsv" type="button">Export CSV</button>
+          <label class="btn-file">
+            Import JSON/CSV
+            <input id="importInput" type="file" accept=".json,.csv,application/json,text/csv" />
+          </label>
+        </div>
+        <div class="status" id="statusMsg"></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="toolbar">
+        <div class="stats">
+          <span>Einträge: <strong id="countTotal">0</strong></span>
+          <span>Sichtbar: <strong id="countVisible">0</strong></span>
+        </div>
+        <div class="row" style="margin: 0;">
+          <input id="searchInput" type="search" placeholder="Suche nach Label, Typ oder Hash..." />
+          <button class="danger" id="btnClearAll" type="button">Alle löschen</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Label</th>
+              <th>Typ</th>
+              <th>Algo</th>
+              <th>Digest</th>
+              <th>Erstellt (UTC)</th>
+              <th>Aktion</th>
+            </tr>
+          </thead>
+          <tbody id="recordsBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "hashvault_records_v1";
+    const els = {
+      algo: document.getElementById("algo"),
+      labelInput: document.getElementById("labelInput"),
+      textInput: document.getElementById("textInput"),
+      fileInput: document.getElementById("fileInput"),
+      importInput: document.getElementById("importInput"),
+      searchInput: document.getElementById("searchInput"),
+      recordsBody: document.getElementById("recordsBody"),
+      countTotal: document.getElementById("countTotal"),
+      countVisible: document.getElementById("countVisible"),
+      statusMsg: document.getElementById("statusMsg"),
+    };
+
+    function setStatus(msg, isError = false) {
+      els.statusMsg.textContent = msg;
+      els.statusMsg.className = isError ? "status err" : "status";
+    }
+
+    function loadRecords() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveRecords(records) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    }
+
+    function toHex(buffer) {
+      return [...new Uint8Array(buffer)]
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    }
+
+    async function digestBuffer(algorithm, buffer) {
+      const hash = await crypto.subtle.digest(algorithm, buffer);
+      return toHex(hash);
+    }
+
+    function makeId() {
+      return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    }
+
+    function addRecord(record) {
+      const records = loadRecords();
+      records.unshift(record);
+      saveRecords(records);
+      render();
+    }
+
+    function escapeCsv(val) {
+      const s = String(val ?? "");
+      return /[",\n\r]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+    }
+
+    function parseCsv(text) {
+      const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+      if (lines.length < 2) return [];
+      const splitLine = (line) => {
+        const out = [];
+        let cur = "";
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') {
+            if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+            else inQuotes = !inQuotes;
+          } else if (ch === "," && !inQuotes) {
+            out.push(cur); cur = "";
+          } else {
+            cur += ch;
+          }
+        }
+        out.push(cur);
+        return out;
+      };
+      const headers = splitLine(lines[0]).map((h) => h.trim().toLowerCase());
+      return lines.slice(1).map((line) => {
+        const vals = splitLine(line);
+        const obj = {};
+        headers.forEach((h, idx) => { obj[h] = vals[idx] ?? ""; });
+        return {
+          id: obj.id || makeId(),
+          label: obj.label || "imported",
+          source_type: obj.source_type || obj.type || "text",
+          algorithm: (obj.algorithm || obj.algo || "SHA-256").toUpperCase(),
+          digest: obj.digest || obj.sha256 || "",
+          created_at: obj.created_at || new Date().toISOString(),
+        };
+      }).filter((r) => r.digest);
+    }
+
+    function downloadFile(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function render() {
+      const records = loadRecords();
+      const q = els.searchInput.value.trim().toLowerCase();
+      const filtered = q
+        ? records.filter((r) =>
+            [r.label, r.source_type, r.algorithm, r.digest]
+              .some((v) => String(v || "").toLowerCase().includes(q))
+          )
+        : records;
+
+      els.countTotal.textContent = String(records.length);
+      els.countVisible.textContent = String(filtered.length);
+
+      els.recordsBody.innerHTML = "";
+      for (const r of filtered) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${escapeHtml(r.label)}</td>
+          <td>${escapeHtml(r.source_type)}</td>
+          <td>${escapeHtml(r.algorithm)}</td>
+          <td><code>${escapeHtml(r.digest)}</code></td>
+          <td><code>${escapeHtml(r.created_at)}</code></td>
+          <td>
+            <button type="button" data-copy="${escapeHtml(r.digest)}">Kopieren</button>
+            <button type="button" class="danger" data-del="${escapeHtml(r.id)}">Löschen</button>
+          </td>
+        `;
+        els.recordsBody.appendChild(tr);
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    document.getElementById("btnHashText").addEventListener("click", async () => {
+      const text = els.textInput.value;
+      if (!text) return setStatus("Bitte zuerst Text eingeben.", true);
+      const algo = els.algo.value;
+      const bytes = new TextEncoder().encode(text);
+      const digest = await digestBuffer(algo, bytes);
+      addRecord({
+        id: makeId(),
+        label: els.labelInput.value.trim() || text.slice(0, 32),
+        source_type: "text",
+        algorithm: algo,
+        digest,
+        created_at: new Date().toISOString(),
+      });
+      setStatus(`${algo}-Hash gespeichert.`);
+    });
+
+    document.getElementById("btnHashFile").addEventListener("click", async () => {
+      const file = els.fileInput.files?.[0];
+      if (!file) return setStatus("Bitte zuerst eine Datei auswählen.", true);
+      const algo = els.algo.value;
+      const buf = await file.arrayBuffer();
+      const digest = await digestBuffer(algo, buf);
+      addRecord({
+        id: makeId(),
+        label: els.labelInput.value.trim() || file.name,
+        source_type: "file",
+        algorithm: algo,
+        digest,
+        created_at: new Date().toISOString(),
+      });
+      setStatus(`Datei-Hash für "${file.name}" gespeichert.`);
+    });
+
+    document.getElementById("btnClearForm").addEventListener("click", () => {
+      els.labelInput.value = "";
+      els.textInput.value = "";
+      els.fileInput.value = "";
+      setStatus("");
+    });
+
+    document.getElementById("btnExportJson").addEventListener("click", () => {
+      const records = loadRecords();
+      downloadFile("hashvault-export.json", JSON.stringify(records, null, 2), "application/json");
+      setStatus(`JSON exportiert (${records.length} Einträge).`);
+    });
+
+    document.getElementById("btnExportCsv").addEventListener("click", () => {
+      const records = loadRecords();
+      const header = "id,label,source_type,algorithm,digest,created_at";
+      const rows = records.map((r) =>
+        [r.id, r.label, r.source_type, r.algorithm, r.digest, r.created_at].map(escapeCsv).join(",")
+      );
+      downloadFile("hashvault-export.csv", [header, ...rows].join("\n"), "text/csv;charset=utf-8");
+      setStatus(`CSV exportiert (${records.length} Einträge).`);
+    });
+
+    els.importInput.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        let incoming = [];
+        if (file.name.toLowerCase().endsWith(".json") || text.trim().startsWith("[")) {
+          const data = JSON.parse(text);
+          if (!Array.isArray(data)) throw new Error("JSON muss ein Array sein.");
+          incoming = data.map((item) => ({
+            id: item.id || makeId(),
+            label: item.label || "imported",
+            source_type: item.source_type || "text",
+            algorithm: (item.algorithm || "SHA-256").toUpperCase(),
+            digest: String(item.digest || item.sha256 || ""),
+            created_at: item.created_at || new Date().toISOString(),
+          })).filter((r) => r.digest);
+        } else {
+          incoming = parseCsv(text);
+        }
+
+        const existing = loadRecords();
+        const seen = new Set(existing.map((r) => `${r.algorithm}:${r.digest}`));
+        let added = 0;
+        const merged = [...existing];
+        for (const item of incoming) {
+          const key = `${item.algorithm}:${item.digest}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            merged.unshift(item);
+            added++;
+          }
+        }
+        saveRecords(merged);
+        render();
+        setStatus(`Import abgeschlossen: ${added} neue Einträge hinzugefügt.`);
+      } catch (err) {
+        setStatus(`Import fehlgeschlagen: ${err.message}`, true);
+      } finally {
+        e.target.value = "";
+      }
+    });
+
+    els.recordsBody.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      if (btn.dataset.copy) {
+        await navigator.clipboard?.writeText(btn.dataset.copy);
+        setStatus("Digest in die Zwischenablage kopiert.");
+      } else if (btn.dataset.del) {
+        const next = loadRecords().filter((r) => r.id !== btn.dataset.del);
+        saveRecords(next);
+        render();
+        setStatus("Eintrag gelöscht.");
+      }
+    });
+
+    document.getElementById("btnClearAll").addEventListener("click", () => {
+      saveRecords([]);
+      render();
+      setStatus("Alle Einträge gelöscht.");
+    });
+
+    els.searchInput.addEventListener("input", render);
+    render();
+  </script>
+</body>
 </html>
