@@ -14,6 +14,10 @@ def test_hashing_records_and_exports(tmp_path):
     text_record = vault.add_text(text)
     file_record = vault.add_file(source_file)
 
+    assert vault.hash_text(text) == hashlib.sha256(text.encode()).hexdigest()
+    assert vault.hash_file(source_file, chunk_size=3) == hashlib.sha256(
+        b"file contents"
+    ).hexdigest()
     assert text_record.sha256 == hashlib.sha256(text.encode()).hexdigest()
     assert file_record.sha256 == hashlib.sha256(b"file contents").hexdigest()
     assert [record.id for record in vault.list_records()] == [
