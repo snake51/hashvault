@@ -1,5 +1,5 @@
 {
-  "name": "hashvault-6vl",
+  "name": "hashvault",
   "compatibility_date": "2026-12-31",
   "assets": {
     "directory": "./public"
